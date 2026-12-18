@@ -1,6 +1,12 @@
 import { defineConfig } from 'wxt';
 
-// See https://wxt.dev/api/reference/wxt/interfaces/inlineconfig.html
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
+
+  manifest: {
+    name: 'Unloop',
+    description:
+      'Break the scrolling habit. Reclaim your focus and take control of your time.',
+    version: '0.1.0',
+  },
 });

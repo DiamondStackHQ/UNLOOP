@@ -1,8 +1,8 @@
 {
-  "name": "wxt-react-starter",
+  "name": "unloop",
   "version": "0.0.0",
   "private": true,
-  "description": "manifest.json description",
+  "description": "A browser-based productivity tool that helps users eliminate digital distractions.",
   "type": "module",
   "scripts": {
     "dev": "wxt",
