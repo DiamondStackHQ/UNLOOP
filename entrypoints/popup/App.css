@@ -1,59 +1,136 @@
 
-.duration-section {
-  margin-top: 24px;
+.focus-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 28px;
+  padding: 16px;
+  background: #1c1c1c;
+  border: 1px solid #303030;
+  border-radius: 12px;
 }
 
-.duration-label {
-  font-size: 11px;
-  color: #999;
+.focus-status h2 {
+  font-size: 17px;
+  margin: 8px 0 0;
+}
+
+.status-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #777;
+}
+
+.active-dot {
+  background: #a3e635;
+  box-shadow: 0 0 12px #a3e63566;
+}
+
+.website-section {
+  margin-top: 26px;
+}
+
+.section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.website-section h3 {
+  font-size: 13px;
+  color: #ddd;
+}
+
+.mandatory-label {
+  font-size: 9px;
   letter-spacing: 1px;
+  color: #fb7185;
   font-weight: 700;
 }
 
-.duration-options {
+.website-row {
   display: flex;
-  gap: 10px;
-  margin-top: 12px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 13px 0;
+  border-bottom: 1px solid #292929;
 }
 
-.duration-button {
+.website-row div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.website-row strong {
+  font-size: 13px;
+}
+
+.website-row small {
+  color: #777;
+  font-size: 11px;
+}
+
+.website-status {
+  font-size: 11px;
+  color: #999;
+}
+
+.website-status.restricted {
+  color: #fb7185;
+}
+
+.empty-state {
+  color: #777;
+  font-size: 12px;
+  padding: 10px 0;
+}
+
+.add-website-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 15px;
+}
+
+.add-website-form input {
   flex: 1;
-  padding: 12px;
-  border-radius: 9px;
-  border: 1px solid #333;
+  min-width: 0;
+  padding: 11px;
   background: #1c1c1c;
-  color: #ddd;
-  font-weight: 600;
-  cursor: pointer;
+  border: 1px solid #383838;
+  border-radius: 8px;
+  color: white;
+  outline: none;
 }
 
-.duration-button.selected {
-  background: #a3e635;
-  color: #111;
+.add-website-form input:focus {
   border-color: #a3e635;
 }
 
-.timer {
-  margin-top: 25px;
-  padding: 20px;
-  background: #1c1c1c;
-  border-radius: 12px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
+.add-website-form button {
+  padding: 0 16px;
+  border: none;
+  border-radius: 8px;
+  background: #a3e635;
+  color: #111;
+  font-weight: 700;
+  cursor: pointer;
 }
 
-.timer-value {
-  font-size: 44px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -2px;
+.remove-button {
+  border: 1px solid #444;
+  border-radius: 6px;
+  padding: 6px 9px;
+  background: transparent;
+  color: #fb7185;
+  font-size: 11px;
+  cursor: pointer;
 }
 
-.timer-label {
-  color: #a3e635;
-  font-size: 10px;
-  letter-spacing: 1.5px;
-  font-weight: 700;
+.remove-button:disabled,
+.add-website-form button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

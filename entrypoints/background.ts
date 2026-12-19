@@ -2,6 +2,7 @@
 import { browser } from 'wxt/browser';
 
 import type { FocusState } from '../types/focus';
+import { normalizeDomain } from '../utils/domain/normalize-domain';
 
 import {
   enableRestrictions,
@@ -152,6 +153,78 @@ async function restoreFocusState(): Promise<void> {
   });
 }
 
+async function addBlockedDomain(
+  input: string,
+): Promise<FocusState> {
+  return serialize(async () => {
+    const domain = normalizeDomain(input);
+    const previousState = await getFocusState();
+
+    const additionalBlockedDomains = [
+      ...new Set([
+        ...previousState.additionalBlockedDomains,
+        domain,
+      ]),
+    ].filter(
+      (item) =>
+        item !== 'instagram.com' &&
+        item !== 'tiktok.com',
+    );
+
+    const blockedDomains = previousState.isActive
+      ? await enableRestrictions(additionalBlockedDomains)
+      : [];
+
+    const nextState: FocusState = {
+      ...previousState,
+      additionalBlockedDomains,
+      blockedDomains,
+    };
+
+    await saveFocusState(nextState);
+
+    return nextState;
+  });
+}
+
+async function removeBlockedDomain(
+  input: string,
+): Promise<FocusState> {
+  return serialize(async () => {
+    const domain = normalizeDomain(input);
+
+    if (
+      domain === 'instagram.com' ||
+      domain === 'tiktok.com'
+    ) {
+      throw new Error(
+        'Mandatory websites cannot be removed.',
+      );
+    }
+
+    const previousState = await getFocusState();
+
+    const additionalBlockedDomains =
+      previousState.additionalBlockedDomains.filter(
+        (item) => item !== domain,
+      );
+
+    const blockedDomains = previousState.isActive
+      ? await enableRestrictions(additionalBlockedDomains)
+      : [];
+
+    const nextState: FocusState = {
+      ...previousState,
+      additionalBlockedDomains,
+      blockedDomains,
+    };
+
+    await saveFocusState(nextState);
+
+    return nextState;
+  });
+}
+
 export default defineBackground(() => {
   console.log('Unloop focus manager initialized.');
 
@@ -177,6 +250,12 @@ export default defineBackground(() => {
 
       case 'STOP_FOCUS':
         return stopFocus();
+
+      case 'ADD_BLOCKED_DOMAIN':
+        return addBlockedDomain(message.domain);
+
+      case 'REMOVE_BLOCKED_DOMAIN':
+        return removeBlockedDomain(message.domain);
 
       default:
         return undefined;

@@ -15,31 +15,18 @@ const DEFAULT_STATE: FocusState = {
   blockedDomains: [],
 };
 
-const PRESETS = [25, 45, 60];
-
-function formatTime(milliseconds: number): string {
-  const totalSeconds = Math.max(
-    0,
-    Math.ceil(milliseconds / 1000),
-  );
-
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-}
+const MANDATORY_WEBSITES = [
+  { name: 'Instagram', domain: 'instagram.com' },
+  { name: 'TikTok', domain: 'tiktok.com' },
+];
 
 function App() {
   const [focusState, setFocusState] =
     useState<FocusState>(DEFAULT_STATE);
 
-  const [selectedDuration, setSelectedDuration] =
-    useState(25);
-
-  const [remainingTime, setRemainingTime] =
-    useState(0);
-
+  const [domainInput, setDomainInput] = useState('');
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   async function refreshState() {
@@ -50,14 +37,9 @@ function App() {
         });
 
       setFocusState(state);
-
-      if (!state.isActive) {
-        setSelectedDuration(state.durationMinutes || 25);
-      }
-
       setError('');
     } catch {
-      setError('Unable to communicate with Unloop.');
+      setError('Unable to load your settings.');
     } finally {
       setLoading(false);
     }
@@ -73,47 +55,65 @@ function App() {
     return () => window.clearInterval(interval);
   }, []);
 
-  useEffect(() => {
-    if (!focusState.isActive || !focusState.endsAt) {
-      setRemainingTime(0);
-      return;
-    }
+  async function addWebsite() {
+    if (!domainInput.trim()) return;
 
-    const updateCountdown = () => {
-      const remaining = focusState.endsAt! - Date.now();
-
-      setRemainingTime(Math.max(0, remaining));
-    };
-
-    updateCountdown();
-
-    const interval = window.setInterval(
-      updateCountdown,
-      1000,
-    );
-
-    return () => window.clearInterval(interval);
-  }, [focusState.isActive, focusState.endsAt]);
-
-  async function toggleFocus() {
-    setLoading(true);
+    setSaving(true);
     setError('');
 
     try {
       const state: FocusState =
         await browser.runtime.sendMessage({
-          type: focusState.isActive
-            ? 'STOP_FOCUS'
-            : 'START_FOCUS',
-          durationMinutes: selectedDuration,
+          type: 'ADD_BLOCKED_DOMAIN',
+          domain: domainInput,
         });
 
       setFocusState(state);
-    } catch {
-      setError('Unable to update Focus Mode.');
+      setDomainInput('');
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to add website.',
+      );
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
+  }
+
+  async function removeWebsite(domain: string) {
+    setSaving(true);
+    setError('');
+
+    try {
+      const state: FocusState =
+        await browser.runtime.sendMessage({
+          type: 'REMOVE_BLOCKED_DOMAIN',
+          domain,
+        });
+
+      setFocusState(state);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to remove website.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const isRestricted = (domain: string) =>
+    focusState.isActive &&
+    focusState.blockedDomains.includes(domain);
+
+  if (loading) {
+    return (
+      <main className="unloop">
+        <p>Loading Unloop...</p>
+      </main>
+    );
   }
 
   return (
@@ -123,97 +123,111 @@ function App() {
         <span className="brand-icon">∞</span>
       </header>
 
-      <section className="focus-card">
-        <p className="eyebrow">
-          YOUR ATTENTION MATTERS
-        </p>
+      <section className="focus-status">
+        <div>
+          <p className="eyebrow">FOCUS MODE</p>
+          <h2>
+            {focusState.isActive
+              ? 'Restrictions active'
+              : 'Restrictions inactive'}
+          </h2>
+        </div>
 
-        <h2>
-          {focusState.isActive
-            ? 'Stay focused.'
-            : 'Ready to focus?'}
-        </h2>
-
-        <p className="description">
-          {focusState.isActive
-            ? 'Your distracting websites are restricted.'
-            : 'Choose your focus duration and take control.'}
-        </p>
-
-        {focusState.isActive ? (
-          <div className="timer">
-            <span className="timer-value">
-              {formatTime(remainingTime)}
-            </span>
-
-            <span className="timer-label">
-              TIME REMAINING
-            </span>
-          </div>
-        ) : (
-          <div className="duration-section">
-            <p className="duration-label">
-              SELECT DURATION
-            </p>
-
-            <div className="duration-options">
-              {PRESETS.map((duration) => (
-                <button
-                  key={duration}
-                  className={
-                    selectedDuration === duration
-                      ? 'duration-button selected'
-                      : 'duration-button'
-                  }
-                  onClick={() =>
-                    setSelectedDuration(duration)
-                  }
-                >
-                  {duration}m
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <button
-          className={`focus-button ${
-            focusState.isActive ? 'active' : ''
-          }`}
-          onClick={toggleFocus}
-          disabled={loading}
-        >
-          {loading
-            ? 'Please wait...'
-            : focusState.isActive
-              ? 'End Focus Mode'
-              : 'Start Focus Mode'}
-        </button>
-
-        {error && <p className="error">{error}</p>}
+        <span
+          className={
+            focusState.isActive
+              ? 'status-dot active-dot'
+              : 'status-dot'
+          }
+        />
       </section>
 
-      <section className="blocked-section">
-        <h3>Mandatory restrictions</h3>
+      <section className="website-section">
+        <div className="section-heading">
+          <h3>Always restricted</h3>
+          <span className="mandatory-label">MANDATORY</span>
+        </div>
 
-        {['Instagram', 'TikTok'].map((website) => (
-          <div className="website" key={website}>
-            <span>{website}</span>
+        {MANDATORY_WEBSITES.map((website) => (
+          <div className="website-row" key={website.domain}>
+            <div>
+              <strong>{website.name}</strong>
+              <small>{website.domain}</small>
+            </div>
 
             <span
               className={
-                focusState.isActive
-                  ? 'blocked'
-                  : 'available'
+                isRestricted(website.domain)
+                  ? 'website-status restricted'
+                  : 'website-status'
               }
             >
-              {focusState.isActive
+              {isRestricted(website.domain)
                 ? 'Restricted'
-                : 'Available'}
+                : 'Inactive'}
             </span>
           </div>
         ))}
       </section>
+
+      <section className="website-section">
+        <h3>Your websites</h3>
+
+        {focusState.additionalBlockedDomains.length === 0 && (
+          <p className="empty-state">
+            No additional websites added yet.
+          </p>
+        )}
+
+        {focusState.additionalBlockedDomains.map((domain) => (
+          <div className="website-row" key={domain}>
+            <div>
+              <strong>{domain}</strong>
+              <small>
+                {isRestricted(domain)
+                  ? 'Currently restricted'
+                  : 'Ready for focus sessions'}
+              </small>
+            </div>
+
+            <button
+              className="remove-button"
+              disabled={saving}
+              onClick={() => void removeWebsite(domain)}
+              aria-label={`Remove ${domain}`}
+            >
+              Remove
+            </button>
+          </div>
+        ))}
+
+        <form
+          className="add-website-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void addWebsite();
+          }}
+        >
+          <input
+            type="text"
+            placeholder="example.com"
+            value={domainInput}
+            onChange={(event) =>
+              setDomainInput(event.target.value)
+            }
+            disabled={saving}
+          />
+
+          <button
+            type="submit"
+            disabled={saving || !domainInput.trim()}
+          >
+            Add
+          </button>
+        </form>
+      </section>
+
+      {error && <p className="error">{error}</p>}
 
       <footer>
         Less distraction. More intention.
