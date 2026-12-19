@@ -3,12 +3,12 @@ import { browser } from 'wxt/browser';
 
 import { getBlockedDomains } from './get-blocked-domains';
 
-// Reserved dynamic rule IDs: 1000–19999.
 const RULE_ID_START = 1000;
 const RULE_ID_END = 20000;
 
-const RESOURCE_TYPES = [
-  'main_frame',
+const BLOCK_PAGE = '/blocked.html';
+
+const BLOCKED_RESOURCE_TYPES = [
   'sub_frame',
   'stylesheet',
   'script',
@@ -22,9 +22,6 @@ const RESOURCE_TYPES = [
   'other',
 ] as const;
 
-/**
- * Removes only rules owned by Unloop.
- */
 async function removeUnloopRules(): Promise<void> {
   const existingRules =
     await browser.declarativeNetRequest.getDynamicRules();
@@ -44,29 +41,47 @@ async function removeUnloopRules(): Promise<void> {
   }
 }
 
-/**
- * Activates website restrictions.
- */
 export async function enableRestrictions(
   additionalDomains: string[] = [],
 ): Promise<string[]> {
   const domains = getBlockedDomains(additionalDomains);
 
-  if (domains.length >= RULE_ID_END - RULE_ID_START) {
+  if (domains.length * 2 >= RULE_ID_END - RULE_ID_START) {
     throw new Error('Too many blocked domains.');
   }
 
-  const rules = domains.map((domain, index) => ({
-    id: RULE_ID_START + index,
-    priority: 1,
-    action: {
-      type: 'block' as const,
-    },
-    condition: {
-      requestDomains: [domain],
-      resourceTypes: [...RESOURCE_TYPES],
-    },
-  }));
+  const rules = domains.flatMap((domain, index) => {
+    const redirectRuleId = RULE_ID_START + index * 2;
+    const blockRuleId = redirectRuleId + 1;
+
+    return [
+      {
+        id: redirectRuleId,
+        priority: 2,
+        action: {
+          type: 'redirect' as const,
+          redirect: {
+            extensionPath: BLOCK_PAGE,
+          },
+        },
+        condition: {
+          requestDomains: [domain],
+          resourceTypes: ['main_frame' as const],
+        },
+      },
+      {
+        id: blockRuleId,
+        priority: 1,
+        action: {
+          type: 'block' as const,
+        },
+        condition: {
+          requestDomains: [domain],
+          resourceTypes: [...BLOCKED_RESOURCE_TYPES],
+        },
+      },
+    ];
+  });
 
   await removeUnloopRules();
 
@@ -77,9 +92,6 @@ export async function enableRestrictions(
   return domains;
 }
 
-/**
- * Deactivates website restrictions.
- */
 export async function disableRestrictions(): Promise<void> {
   await removeUnloopRules();
 }

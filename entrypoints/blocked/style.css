@@ -1,0 +1,156 @@
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #111111;
+  color: #f5f5f5;
+  font-family: Inter, Arial, sans-serif;
+}
+
+.blocked-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 30px 7%;
+}
+
+.blocked-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.brand-symbol {
+  font-size: 32px;
+  color: #a3e635;
+}
+
+.focus-indicator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: #a3e635;
+}
+
+.indicator-dot {
+  width: 8px;
+  height: 8px;
+  background: #a3e635;
+  border-radius: 50%;
+}
+
+.blocked-content {
+  width: 100%;
+  max-width: 620px;
+  margin: auto;
+  padding: 65px 0;
+  text-align: center;
+}
+
+.shield {
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 30px;
+  display: grid;
+  place-items: center;
+  background: #242b19;
+  border: 1px solid #536b27;
+  border-radius: 50%;
+  color: #a3e635;
+  font-size: 38px;
+}
+
+.eyebrow {
+  color: #a3e635;
+  font-size: 11px;
+  letter-spacing: 3px;
+  font-weight: 700;
+}
+
+.blocked-content h1 {
+  font-size: clamp(34px, 6vw, 58px);
+  letter-spacing: -2px;
+  line-height: 1.15;
+}
+
+.blocked-content h1 span {
+  display: block;
+  color: #a3e635;
+}
+
+.message {
+  max-width: 460px;
+  margin: 20px auto;
+  color: #999;
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+.timer-card {
+  max-width: 340px;
+  margin: 40px auto 25px;
+  padding: 28px;
+  background: #1c1c1c;
+  border: 1px solid #303030;
+  border-radius: 16px;
+}
+
+.timer-card p {
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: #999;
+}
+
+.timer {
+  margin: 15px 0;
+  font-size: 54px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -2px;
+}
+
+.timer-caption {
+  color: #777;
+  font-size: 12px;
+}
+
+.encouragement {
+  color: #a3e635;
+  font-weight: 600;
+}
+
+.blocked-footer {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  color: #666;
+  font-size: 12px;
+}
+
+@media (max-width: 500px) {
+  .blocked-page {
+    padding: 22px;
+  }
+
+  .blocked-header {
+    align-items: flex-start;
+    gap: 15px;
+  }
+
+  .focus-indicator {
+    font-size: 9px;
+  }
+}
