@@ -8,5 +8,10 @@ export default defineConfig({
     description:
       'Break the scrolling habit. Reclaim your focus and take control of your time.',
     version: '0.1.0',
+
+    permissions: [
+      'storage',
+      'declarativeNetRequest',
+    ],
   },
 });

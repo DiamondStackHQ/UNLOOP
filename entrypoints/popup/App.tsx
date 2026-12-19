@@ -1,36 +1,116 @@
-import wxtLogo from '/wxt.svg';
-import { useState } from 'react';
 
-import reactLogo from '@/assets/react.svg';
+import { useEffect, useState } from 'react';
+import { browser } from 'wxt/browser';
 
 import './App.css';
 
+interface FocusState {
+  isActive: boolean;
+  startedAt: number | null;
+  additionalBlockedDomains: string[];
+  blockedDomains: string[];
+}
+
 function App() {
-  const [count, setCount] = useState(0);
+  const [isActive, setIsActive] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  async function refreshState() {
+    try {
+      const state: FocusState =
+        await browser.runtime.sendMessage({
+          type: 'GET_FOCUS_STATE',
+        });
+
+      setIsActive(state.isActive);
+      setError('');
+    } catch {
+      setError('Unable to communicate with Unloop.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void refreshState();
+  }, []);
+
+  async function toggleFocus() {
+    setLoading(true);
+    setError('');
+
+    try {
+      const state: FocusState =
+        await browser.runtime.sendMessage({
+          type: isActive ? 'STOP_FOCUS' : 'START_FOCUS',
+        });
+
+      setIsActive(state.isActive);
+    } catch {
+      setError('Could not update Focus Mode.');
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
-    <>
-      <div>
-        <a href="https://wxt.dev" target="_blank">
-          <img src={wxtLogo} className="logo" alt="WXT logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>WXT + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.tsx</code> and save to test HMR
+    <main className="unloop">
+      <header className="header">
+        <h1>Unloop</h1>
+        <span className="brand-icon">∞</span>
+      </header>
+
+      <section className="focus-card">
+        <p className="eyebrow">YOUR ATTENTION MATTERS</p>
+
+        <h2>
+          {isActive ? 'Stay focused.' : 'Ready to focus?'}
+        </h2>
+
+        <p className="description">
+          {isActive
+            ? 'Your distracting websites are restricted.'
+            : 'Take control of your browsing experience.'}
         </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the WXT and React logos to learn more
-      </p>
-    </>
+
+        <button
+          className={`focus-button ${isActive ? 'active' : ''}`}
+          onClick={toggleFocus}
+          disabled={loading}
+        >
+          {loading
+            ? 'Please wait...'
+            : isActive
+              ? 'End Focus Mode'
+              : 'Start Focus Mode'}
+        </button>
+
+        {error && <p className="error">{error}</p>}
+      </section>
+
+      <section className="blocked-section">
+        <h3>Mandatory restrictions</h3>
+
+        <div className="website">
+          <span>Instagram</span>
+          <span className={isActive ? 'blocked' : 'available'}>
+            {isActive ? 'Restricted' : 'Available'}
+          </span>
+        </div>
+
+        <div className="website">
+          <span>TikTok</span>
+          <span className={isActive ? 'blocked' : 'available'}>
+            {isActive ? 'Restricted' : 'Available'}
+          </span>
+        </div>
+      </section>
+
+      <footer>
+        Less distraction. More intention.
+      </footer>
+    </main>
   );
 }
 
