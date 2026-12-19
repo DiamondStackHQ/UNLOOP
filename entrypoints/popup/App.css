@@ -1,117 +1,59 @@
 
-#root {
-  width: 360px;
-  min-height: 420px;
+.duration-section {
+  margin-top: 24px;
 }
 
-* {
-  box-sizing: border-box;
+.duration-label {
+  font-size: 11px;
+  color: #999;
+  letter-spacing: 1px;
+  font-weight: 700;
 }
 
-.unloop {
-  padding: 24px;
-  color: #f5f5f5;
-  background: #111111;
-  min-height: 420px;
-  font-family: Inter, Arial, sans-serif;
-}
-
-.header {
+.duration-options {
   display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.duration-button {
+  flex: 1;
+  padding: 12px;
+  border-radius: 9px;
+  border: 1px solid #333;
+  background: #1c1c1c;
+  color: #ddd;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.duration-button.selected {
+  background: #a3e635;
+  color: #111;
+  border-color: #a3e635;
+}
+
+.timer {
+  margin-top: 25px;
+  padding: 20px;
+  background: #1c1c1c;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px;
 }
 
-.header h1 {
-  font-size: 23px;
-  letter-spacing: -1px;
-  margin: 0;
+.timer-value {
+  font-size: 44px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -2px;
 }
 
-.brand-icon {
-  font-size: 30px;
-  color: #a3e635;
-}
-
-.focus-card {
-  margin-top: 30px;
-}
-
-.eyebrow {
+.timer-label {
   color: #a3e635;
   font-size: 10px;
   letter-spacing: 1.5px;
   font-weight: 700;
-}
-
-.focus-card h2 {
-  font-size: 28px;
-  margin: 12px 0;
-}
-
-.description {
-  color: #999;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.focus-button {
-  width: 100%;
-  padding: 14px;
-  margin-top: 20px;
-  border: none;
-  border-radius: 10px;
-  background: #a3e635;
-  color: #111;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.focus-button.active {
-  background: #27272a;
-  color: white;
-  border: 1px solid #52525b;
-}
-
-.focus-button:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-
-.blocked-section {
-  margin-top: 30px;
-}
-
-.blocked-section h3 {
-  font-size: 13px;
-  color: #aaa;
-  margin-bottom: 15px;
-}
-
-.website {
-  display: flex;
-  justify-content: space-between;
-  padding: 12px 0;
-  border-bottom: 1px solid #292929;
-  font-size: 13px;
-}
-
-.blocked {
-  color: #fb7185;
-}
-
-.available {
-  color: #a3a3a3;
-}
-
-.error {
-  color: #fb7185;
-  font-size: 12px;
-}
-
-footer {
-  margin-top: 25px;
-  text-align: center;
-  color: #666;
-  font-size: 11px;
 }

@@ -2,17 +2,43 @@
 import { useEffect, useState } from 'react';
 import { browser } from 'wxt/browser';
 
+import type { FocusState } from '../../types/focus';
+
 import './App.css';
 
-interface FocusState {
-  isActive: boolean;
-  startedAt: number | null;
-  additionalBlockedDomains: string[];
-  blockedDomains: string[];
+const DEFAULT_STATE: FocusState = {
+  isActive: false,
+  startedAt: null,
+  endsAt: null,
+  durationMinutes: 25,
+  additionalBlockedDomains: [],
+  blockedDomains: [],
+};
+
+const PRESETS = [25, 45, 60];
+
+function formatTime(milliseconds: number): string {
+  const totalSeconds = Math.max(
+    0,
+    Math.ceil(milliseconds / 1000),
+  );
+
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
 function App() {
-  const [isActive, setIsActive] = useState(false);
+  const [focusState, setFocusState] =
+    useState<FocusState>(DEFAULT_STATE);
+
+  const [selectedDuration, setSelectedDuration] =
+    useState(25);
+
+  const [remainingTime, setRemainingTime] =
+    useState(0);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -23,7 +49,12 @@ function App() {
           type: 'GET_FOCUS_STATE',
         });
 
-      setIsActive(state.isActive);
+      setFocusState(state);
+
+      if (!state.isActive) {
+        setSelectedDuration(state.durationMinutes || 25);
+      }
+
       setError('');
     } catch {
       setError('Unable to communicate with Unloop.');
@@ -34,7 +65,35 @@ function App() {
 
   useEffect(() => {
     void refreshState();
+
+    const interval = window.setInterval(() => {
+      void refreshState();
+    }, 5000);
+
+    return () => window.clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    if (!focusState.isActive || !focusState.endsAt) {
+      setRemainingTime(0);
+      return;
+    }
+
+    const updateCountdown = () => {
+      const remaining = focusState.endsAt! - Date.now();
+
+      setRemainingTime(Math.max(0, remaining));
+    };
+
+    updateCountdown();
+
+    const interval = window.setInterval(
+      updateCountdown,
+      1000,
+    );
+
+    return () => window.clearInterval(interval);
+  }, [focusState.isActive, focusState.endsAt]);
 
   async function toggleFocus() {
     setLoading(true);
@@ -43,12 +102,15 @@ function App() {
     try {
       const state: FocusState =
         await browser.runtime.sendMessage({
-          type: isActive ? 'STOP_FOCUS' : 'START_FOCUS',
+          type: focusState.isActive
+            ? 'STOP_FOCUS'
+            : 'START_FOCUS',
+          durationMinutes: selectedDuration,
         });
 
-      setIsActive(state.isActive);
+      setFocusState(state);
     } catch {
-      setError('Could not update Focus Mode.');
+      setError('Unable to update Focus Mode.');
     } finally {
       setLoading(false);
     }
@@ -62,26 +124,68 @@ function App() {
       </header>
 
       <section className="focus-card">
-        <p className="eyebrow">YOUR ATTENTION MATTERS</p>
+        <p className="eyebrow">
+          YOUR ATTENTION MATTERS
+        </p>
 
         <h2>
-          {isActive ? 'Stay focused.' : 'Ready to focus?'}
+          {focusState.isActive
+            ? 'Stay focused.'
+            : 'Ready to focus?'}
         </h2>
 
         <p className="description">
-          {isActive
+          {focusState.isActive
             ? 'Your distracting websites are restricted.'
-            : 'Take control of your browsing experience.'}
+            : 'Choose your focus duration and take control.'}
         </p>
 
+        {focusState.isActive ? (
+          <div className="timer">
+            <span className="timer-value">
+              {formatTime(remainingTime)}
+            </span>
+
+            <span className="timer-label">
+              TIME REMAINING
+            </span>
+          </div>
+        ) : (
+          <div className="duration-section">
+            <p className="duration-label">
+              SELECT DURATION
+            </p>
+
+            <div className="duration-options">
+              {PRESETS.map((duration) => (
+                <button
+                  key={duration}
+                  className={
+                    selectedDuration === duration
+                      ? 'duration-button selected'
+                      : 'duration-button'
+                  }
+                  onClick={() =>
+                    setSelectedDuration(duration)
+                  }
+                >
+                  {duration}m
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <button
-          className={`focus-button ${isActive ? 'active' : ''}`}
+          className={`focus-button ${
+            focusState.isActive ? 'active' : ''
+          }`}
           onClick={toggleFocus}
           disabled={loading}
         >
           {loading
             ? 'Please wait...'
-            : isActive
+            : focusState.isActive
               ? 'End Focus Mode'
               : 'Start Focus Mode'}
         </button>
@@ -92,19 +196,23 @@ function App() {
       <section className="blocked-section">
         <h3>Mandatory restrictions</h3>
 
-        <div className="website">
-          <span>Instagram</span>
-          <span className={isActive ? 'blocked' : 'available'}>
-            {isActive ? 'Restricted' : 'Available'}
-          </span>
-        </div>
+        {['Instagram', 'TikTok'].map((website) => (
+          <div className="website" key={website}>
+            <span>{website}</span>
 
-        <div className="website">
-          <span>TikTok</span>
-          <span className={isActive ? 'blocked' : 'available'}>
-            {isActive ? 'Restricted' : 'Available'}
-          </span>
-        </div>
+            <span
+              className={
+                focusState.isActive
+                  ? 'blocked'
+                  : 'available'
+              }
+            >
+              {focusState.isActive
+                ? 'Restricted'
+                : 'Available'}
+            </span>
+          </div>
+        ))}
       </section>
 
       <footer>

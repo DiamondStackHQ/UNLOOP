@@ -1,26 +1,38 @@
 
 import { browser } from 'wxt/browser';
 
+import type { FocusState } from '../types/focus';
+
 import {
   enableRestrictions,
   disableRestrictions,
 } from '../utils/domain/restriction-engine';
 
-interface FocusState {
-  isActive: boolean;
-  startedAt: number | null;
-  additionalBlockedDomains: string[];
-  blockedDomains: string[];
-}
-
 const STORAGE_KEY = 'unloop.focusState';
+const FOCUS_ALARM = 'unloop.focusExpiration';
 
 const DEFAULT_STATE: FocusState = {
   isActive: false,
   startedAt: null,
+  endsAt: null,
+  durationMinutes: 25,
   additionalBlockedDomains: [],
   blockedDomains: [],
 };
+
+let operationQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Serialize focus operations to avoid overlapping
+ * rule updates and session state changes.
+ */
+function serialize<T>(operation: () => Promise<T>): Promise<T> {
+  const result = operationQueue.then(operation, operation);
+
+  operationQueue = result.catch(() => undefined);
+
+  return result;
+}
 
 async function getFocusState(): Promise<FocusState> {
   const result = await browser.storage.local.get(STORAGE_KEY);
@@ -28,60 +40,132 @@ async function getFocusState(): Promise<FocusState> {
   return (result[STORAGE_KEY] as FocusState | undefined) ?? DEFAULT_STATE;
 }
 
-async function startFocus(): Promise<FocusState> {
-  const previousState = await getFocusState();
-
-  const blockedDomains = await enableRestrictions(
-    previousState.additionalBlockedDomains,
-  );
-
-  const nextState: FocusState = {
-    ...previousState,
-    isActive: true,
-    startedAt: Date.now(),
-    blockedDomains,
-  };
-
+async function saveFocusState(state: FocusState): Promise<void> {
   await browser.storage.local.set({
-    [STORAGE_KEY]: nextState,
+    [STORAGE_KEY]: state,
   });
+}
 
-  return nextState;
+async function startFocus(
+  durationMinutes: number,
+): Promise<FocusState> {
+  return serialize(async () => {
+    if (
+      !Number.isInteger(durationMinutes) ||
+      durationMinutes < 1 ||
+      durationMinutes > 480
+    ) {
+      throw new Error('Session duration must be between 1 and 480 minutes.');
+    }
+
+    const previousState = await getFocusState();
+
+    const now = Date.now();
+    const endsAt = now + durationMinutes * 60 * 1000;
+
+    const blockedDomains = await enableRestrictions(
+      previousState.additionalBlockedDomains,
+    );
+
+    const nextState: FocusState = {
+      ...previousState,
+      isActive: true,
+      startedAt: now,
+      endsAt,
+      durationMinutes,
+      blockedDomains,
+    };
+
+    await saveFocusState(nextState);
+
+    await browser.alarms.create(FOCUS_ALARM, {
+      when: endsAt,
+    });
+
+    return nextState;
+  });
 }
 
 async function stopFocus(): Promise<FocusState> {
-  await disableRestrictions();
+  return serialize(async () => {
+    await disableRestrictions();
 
-  const previousState = await getFocusState();
+    await browser.alarms.clear(FOCUS_ALARM);
 
-  const nextState: FocusState = {
-    ...previousState,
-    isActive: false,
-    startedAt: null,
-    blockedDomains: [],
-  };
+    const previousState = await getFocusState();
 
-  await browser.storage.local.set({
-    [STORAGE_KEY]: nextState,
+    const nextState: FocusState = {
+      ...previousState,
+      isActive: false,
+      startedAt: null,
+      endsAt: null,
+      blockedDomains: [],
+    };
+
+    await saveFocusState(nextState);
+
+    return nextState;
   });
-
-  return nextState;
 }
 
+/**
+ * Restores restrictions and expiration alarms
+ * after browser or service worker restarts.
+ */
 async function restoreFocusState(): Promise<void> {
-  const state = await getFocusState();
+  return serialize(async () => {
+    const state = await getFocusState();
 
-  if (state.isActive) {
-    await enableRestrictions(state.additionalBlockedDomains);
-  } else {
-    await disableRestrictions();
-  }
+    if (!state.isActive || !state.endsAt) {
+      await disableRestrictions();
+      await browser.alarms.clear(FOCUS_ALARM);
+      return;
+    }
+
+    if (Date.now() >= state.endsAt) {
+      await disableRestrictions();
+      await browser.alarms.clear(FOCUS_ALARM);
+
+      await saveFocusState({
+        ...state,
+        isActive: false,
+        startedAt: null,
+        endsAt: null,
+        blockedDomains: [],
+      });
+
+      return;
+    }
+
+    const blockedDomains = await enableRestrictions(
+      state.additionalBlockedDomains,
+    );
+
+    await saveFocusState({
+      ...state,
+      blockedDomains,
+    });
+
+    await browser.alarms.create(FOCUS_ALARM, {
+      when: state.endsAt,
+    });
+  });
 }
 
 export default defineBackground(() => {
-  console.log('Unloop background service worker started.');
+  console.log('Unloop focus manager initialized.');
 
   void restoreFocusState().catch(console.error);
+
+  browser.runtime.onStartup.addListener(() => {
+    void restoreFocusState().catch(console.error);
+  });
+
+  browser.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === FOCUS_ALARM) {
+      void stopFocus().catch(console.error);
+    }
+  });
 
   browser.runtime.onMessage.addListener((message: any) => {
     switch (message?.type) {
@@ -89,7 +173,7 @@ export default defineBackground(() => {
         return getFocusState();
 
       case 'START_FOCUS':
-        return startFocus();
+        return startFocus(message.durationMinutes);
 
       case 'STOP_FOCUS':
         return stopFocus();
